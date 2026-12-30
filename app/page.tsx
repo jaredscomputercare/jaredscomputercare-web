@@ -857,12 +857,14 @@ const ContactPage = ({ onNavigate, onSuccess }: ContactPageProps) => {
     });
   };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setSubmitError(null);
+const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  e.preventDefault();
+  setIsSubmitting(true);
+  setSubmitError(null);
 
-    // Fire the request in the background without blocking the UI
+  try {
+    let res: Response;
+
     if (file) {
       const formData = new FormData();
       formData.append('name', formState.name);
@@ -878,16 +880,19 @@ const ContactPage = ({ onNavigate, onSuccess }: ContactPageProps) => {
       );
       formData.append('attachment', file);
 
-      fetch('https://formsubmit.co/jared@jaredscomputercare.com', {
+      res = await fetch('https://formsubmit.co/ajax/jared@jaredscomputercare.com', {
         method: 'POST',
-        body: formData
-      }).catch(() => {});
+        headers: {
+          Accept: 'application/json',
+        },
+        body: formData,
+      });
     } else {
-      fetch('https://formsubmit.co/ajax/jared@jaredscomputercare.com', {
+      res = await fetch('https://formsubmit.co/ajax/jared@jaredscomputercare.com', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Accept: 'application/json'
+          Accept: 'application/json',
         },
         body: JSON.stringify({
           name: formState.name,
@@ -898,27 +903,40 @@ const ContactPage = ({ onNavigate, onSuccess }: ContactPageProps) => {
           _subject: "New Inquiry - Jared's Computer Care",
           _captcha: 'false',
           _autoresponse:
-            "Thank you for contacting Jared's Computer Care. We have received your message and will get back to you shortly."
-        })
-      }).catch(() => {});
+            "Thank you for contacting Jared's Computer Care. We have received your message and will get back to you shortly.",
+        }),
+      });
     }
 
-    // Show confirmation modal after 2 seconds
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setFormState({
-        name: '',
-        email: '',
-        phone: '',
-        service: 'Computer Repairs & Upgrades',
-        message: ''
-      });
-      setFile(null);
-      setFileName(null);
-      onSuccess();
-      onNavigate('home');
-    }, 750);
-  };
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok || data.success === 'false' || data.success === false) {
+      throw new Error(
+        data.message || 'Submission failed. Please call (802) 398-7650 or email us directly.'
+      );
+    }
+
+    setFormState({
+      name: '',
+      email: '',
+      phone: '',
+      service: 'Computer Repairs & Upgrades',
+      message: '',
+    });
+    setFile(null);
+    setFileName(null);
+    onSuccess();
+    onNavigate('home');
+  } catch (err) {
+    setSubmitError(
+      err instanceof Error
+        ? err.message
+        : 'Unable to send message right now. Please try emailing jared@jaredscomputercare.com directly.'
+    );
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
   return (
     <div className="pt-36 pb-16 bg-slate-50 min-h-screen">
